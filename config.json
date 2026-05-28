@@ -1,0 +1,28 @@
+{
+  "grbl": {
+    "baud": 115200,
+    "status_poll_interval_s": 0.1,
+    "idle_timeout_s": 10.0,
+    "ok_timeout_s": 5.0
+  },
+  "arduino": {
+    "baud": 9600,
+    "punch_timeout_s": 3.0,
+    "handshake_timeout_s": 5.0
+  },
+  "servo": {
+    "punch_angle_deg": 90,
+    "retract_angle_deg": 0,
+    "punch_dwell_ms": 80
+  },
+  "gcode": {
+    "punch_marker": "; PUNCH",
+    "strip_comments_to_grbl": true
+  },
+  "braille": {
+    "dot_spacing_mm": 2.5,
+    "char_spacing_mm": 6.0,
+    "line_spacing_mm": 10.0,
+    "feed_rate_mm_per_min": 1500
+  }
+}
