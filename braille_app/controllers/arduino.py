@@ -219,3 +219,11 @@ class ArduinoController(QObject):
             pending = self._pending
         if pending and line == pending.expect:
             self._resolve_pending(ok=True, response=line)
+
+    def _resolve_pending(self, ok: bool, response: str) -> None:
+        with self._pending_lock:
+            if self._pending:
+                self._pending.ok = ok
+                self._pending.response = response
+                self._pending.done.set()
+                self._pending = None
