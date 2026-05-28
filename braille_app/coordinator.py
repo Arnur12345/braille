@@ -108,9 +108,9 @@ class JobRunner(QObject):
         self._grbl.soft_reset()
         try:
             if self._arduino.connected:
-                self._arduino.retract()
+                self._arduino.stop()
         except Exception as e:
-            self.log_message.emit(f"Retract failed during abort: {e}")
+            self.log_message.emit(f"Arduino stop failed during abort: {e}")
 
     # ---- worker -----------------------------------------------------------
 

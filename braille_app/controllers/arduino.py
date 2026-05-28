@@ -8,6 +8,8 @@ from typing import Optional
 import serial
 from PyQt6.QtCore import QObject, pyqtSignal
 
+from ..config import ServoConfig
+
 
 @dataclass
 class _Pending:
@@ -21,10 +23,19 @@ class _Pending:
 class ArduinoController(QObject):
     """Line-based controller for the servo Arduino.
 
-    Protocol:
-        PUNCH   -> DONE   (servo punches then retracts)
-        RETRACT -> DONE   (forces servo to retract position)
-        PING    -> PONG
+    Protocol (see arduino/braille_punch/braille_punch.ino for the firmware side):
+        PUNCH                 -> DONE          (punch + retract)
+        STOP                  -> STOPPED|DONE  (abort an in-flight punch)
+        RETRACT               -> DONE
+        PING                  -> PONG
+        STATUS                -> STATUS IDLE|BUSY
+        SET_PUNCH <deg>       -> OK
+        SET_RETRACT <deg>     -> OK
+        SET_DWELL <ms>        -> OK
+
+    A STOP issued mid-punch causes the host's pending PUNCH future to resolve
+    with ok=False, response='stopped'. STOP itself bypasses the write lock so
+    it remains responsive even when another thread is waiting on PUNCH.
     """
 
     log_tx = pyqtSignal(str)
@@ -46,6 +57,7 @@ class ArduinoController(QObject):
         self._write_lock = threading.Lock()
         self._pending_lock = threading.Lock()
         self._pending: Optional[_Pending] = None
+        self._raw_write_lock = threading.Lock()   # used by stop() to bypass _write_lock
 
     @property
     def connected(self) -> bool:
@@ -67,6 +79,12 @@ class ArduinoController(QObject):
         self.connection_changed.emit(True)
 
     def disconnect(self) -> None:
+        # Best-effort: retract the servo so it isn't left extended.
+        if self.connected:
+            try:
+                self._raw_write(b"STOP\n")
+            except Exception:
+                pass
         self._stop_flag.set()
         if self._reader and self._reader.is_alive():
             self._reader.join(timeout=1.0)
@@ -98,7 +116,48 @@ class ArduinoController(QObject):
         ok, _ = self._send("PING", "PONG", timeout or self._handshake_timeout)
         return ok
 
+    def stop(self) -> None:
+        """Immediately abort any in-flight punch. Fire-and-forget.
+
+        If a punch() is blocked waiting for DONE, the firmware's STOPPED reply
+        will resolve it with ok=False, response='stopped'. Safe to call from
+        any thread (does not take _write_lock).
+        """
+        if not self.connected:
+            return
+        try:
+            self._raw_write(b"STOP\n")
+            self.log_tx.emit("STOP")
+        except serial.SerialException:
+            pass
+
+    def set_punch_angle(self, deg: int) -> bool:
+        ok, _ = self._send(f"SET_PUNCH {int(deg)}", "OK", self._handshake_timeout)
+        return ok
+
+    def set_retract_angle(self, deg: int) -> bool:
+        ok, _ = self._send(f"SET_RETRACT {int(deg)}", "OK", self._handshake_timeout)
+        return ok
+
+    def set_dwell_ms(self, ms: int) -> bool:
+        ok, _ = self._send(f"SET_DWELL {int(ms)}", "OK", self._handshake_timeout)
+        return ok
+
+    def push_servo_config(self, servo: ServoConfig) -> bool:
+        """Send angles + dwell to the Arduino. Returns True only if all 3 ack OK."""
+        return (
+            self.set_punch_angle(servo.punch_angle_deg)
+            and self.set_retract_angle(servo.retract_angle_deg)
+            and self.set_dwell_ms(servo.punch_dwell_ms)
+        )
+
     # ---- internals --------------------------------------------------------
+
+    def _raw_write(self, payload: bytes) -> None:
+        if not self._ser:
+            return
+        with self._raw_write_lock:
+            self._ser.write(payload)
 
     def _send(self, cmd: str, expect: str, timeout: float) -> tuple[bool, str]:
         if not self.connected:
@@ -108,7 +167,7 @@ class ArduinoController(QObject):
             with self._pending_lock:
                 self._pending = pending
             try:
-                self._ser.write((cmd + "\n").encode("ascii"))  # type: ignore[union-attr]
+                self._raw_write((cmd + "\n").encode("ascii"))
             except serial.SerialException as e:
                 with self._pending_lock:
                     self._pending = None
@@ -148,15 +207,15 @@ class ArduinoController(QObject):
             self.error_received.emit("ERR from Arduino")
             self._resolve_pending(ok=False, response="ERR")
             return
+        if line == "BUSY":
+            self._resolve_pending(ok=False, response="busy")
+            return
+        if line == "STOPPED":
+            # Resolves any in-flight punch as not-ok; a separate STOP issuer
+            # (which bypasses _write_lock) is fire-and-forget.
+            self._resolve_pending(ok=False, response="stopped")
+            return
         with self._pending_lock:
             pending = self._pending
         if pending and line == pending.expect:
             self._resolve_pending(ok=True, response=line)
-
-    def _resolve_pending(self, ok: bool, response: str) -> None:
-        with self._pending_lock:
-            if self._pending:
-                self._pending.ok = ok
-                self._pending.response = response
-                self._pending.done.set()
-                self._pending = None

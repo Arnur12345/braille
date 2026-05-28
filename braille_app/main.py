@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import argparse
+import signal
 import sys
 from pathlib import Path
 
+from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication
 
 from .config import AppConfig
@@ -21,6 +23,13 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("Braille Embosser Controller")
+
+    # Let Python service SIGINT while the Qt event loop is running.
+    signal.signal(signal.SIGINT, lambda *_: app.quit())
+    _signal_pump = QTimer()
+    _signal_pump.start(200)
+    _signal_pump.timeout.connect(lambda: None)
+
     win = MainWindow(cfg)
     win.resize(1100, 750)
     win.show()

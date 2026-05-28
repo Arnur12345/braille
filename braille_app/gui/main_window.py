@@ -109,6 +109,7 @@ class MainWindow(QMainWindow):
         self.jog_panel.set_zero_requested.connect(self._on_set_zero)
         self.jog_panel.home_requested.connect(self._on_home)
         self.jog_panel.test_punch_requested.connect(self._on_test_punch)
+        self.jog_panel.stop_punch_requested.connect(self._on_stop_punch)
 
         self.job_panel.file_loaded.connect(self._on_file_loaded)
         self.job_panel.start_requested.connect(self.job_runner.start)
@@ -133,8 +134,12 @@ class MainWindow(QMainWindow):
         run_in_background(self.grbl.disconnect)
 
     def _connect_arduino(self, port: str, baud: int) -> None:
+        def do_connect() -> None:
+            self.arduino.connect(port, baud)
+            if not self.arduino.push_servo_config(self.cfg.servo):
+                self.log_console.arduino_info("Warning: servo config push failed")
         run_in_background(
-            self.arduino.connect, port, baud,
+            do_connect,
             on_error=self._on_arduino_connect_error,
         )
 
@@ -189,6 +194,12 @@ class MainWindow(QMainWindow):
             on_error=lambda m: self.log_console.arduino_info(f"Punch error: {m}"),
         )
 
+    def _on_stop_punch(self) -> None:
+        if not self.arduino.connected:
+            self.log_console.arduino_info("Cannot stop: Arduino not connected")
+            return
+        self.arduino.stop()  # fire-and-forget, safe from GUI thread
+
     # ---- job handlers -----------------------------------------------------
 
     def _on_file_loaded(self, path: str) -> None:
@@ -217,7 +228,7 @@ class MainWindow(QMainWindow):
                 pass
             try:
                 if self.arduino.connected:
-                    self.arduino.retract()
+                    self.arduino.stop()
             except Exception:
                 pass
             try:

@@ -23,6 +23,7 @@ class JogPanel(QGroupBox):
     set_zero_requested = pyqtSignal()
     home_requested = pyqtSignal()
     test_punch_requested = pyqtSignal()
+    stop_punch_requested = pyqtSignal()
 
     def __init__(self, default_feed: int = 1500, parent: Optional[QWidget] = None) -> None:
         super().__init__("Jog / Manual", parent)
@@ -82,6 +83,11 @@ class JogPanel(QGroupBox):
         self.punch_btn.setStyleSheet("background-color: #ef6c00; color: white; font-weight: bold;")
         self.punch_btn.clicked.connect(self.test_punch_requested)
         actions.addWidget(self.punch_btn)
+
+        self.stop_punch_btn = QPushButton("Stop Punch")
+        self.stop_punch_btn.setStyleSheet("background-color: #757575; color: white; font-weight: bold;")
+        self.stop_punch_btn.clicked.connect(self.stop_punch_requested)
+        actions.addWidget(self.stop_punch_btn)
 
         outer.addLayout(actions)
 
