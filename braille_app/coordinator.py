@@ -20,7 +20,7 @@ class JobRunner(QObject):
         3. Poll `?` until state == Idle and feed == 0.
         4. Send PUNCH to Arduino, wait for DONE.
         5. Continue.
-    Abort = feed-hold + soft-reset GRBL, then RETRACT the servo.
+    Abort = feed-hold + soft-reset GRBL, then RETRACT the needle.
     """
 
     progress       = pyqtSignal(int, int)   # current_line_index, total_lines

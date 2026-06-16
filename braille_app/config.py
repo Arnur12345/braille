@@ -22,10 +22,10 @@ class ArduinoConfig:
 
 
 @dataclass
-class ServoConfig:
-    punch_angle_deg: int = 90
-    retract_angle_deg: int = 0
-    punch_dwell_ms: int = 80
+class StepperConfig:
+    punch_steps: int = 512        # travel down/up, in half-steps
+    step_interval_ms: int = 2     # ms between steps (lower = faster)
+    punch_dwell_ms: int = 80      # hold at the bottom
 
 
 @dataclass
@@ -46,7 +46,7 @@ class BrailleConfig:
 class AppConfig:
     grbl: GrblConfig = field(default_factory=GrblConfig)
     arduino: ArduinoConfig = field(default_factory=ArduinoConfig)
-    servo: ServoConfig = field(default_factory=ServoConfig)
+    stepper: StepperConfig = field(default_factory=StepperConfig)
     gcode: GcodeConfig = field(default_factory=GcodeConfig)
     braille: BrailleConfig = field(default_factory=BrailleConfig)
 
@@ -56,7 +56,7 @@ class AppConfig:
         return cls(
             grbl=GrblConfig(**data.get("grbl", {})),
             arduino=ArduinoConfig(**data.get("arduino", {})),
-            servo=ServoConfig(**data.get("servo", {})),
+            stepper=StepperConfig(**data.get("stepper", {})),
             gcode=GcodeConfig(**data.get("gcode", {})),
             braille=BrailleConfig(**data.get("braille", {})),
         )

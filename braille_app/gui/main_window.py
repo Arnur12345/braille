@@ -108,6 +108,7 @@ class MainWindow(QMainWindow):
         self.jog_panel.jog_requested.connect(self._on_jog)
         self.jog_panel.set_zero_requested.connect(self._on_set_zero)
         self.jog_panel.home_requested.connect(self._on_home)
+        self.jog_panel.unlock_requested.connect(self._on_unlock)
         self.jog_panel.test_punch_requested.connect(self._on_test_punch)
         self.jog_panel.stop_punch_requested.connect(self._on_stop_punch)
 
@@ -136,8 +137,8 @@ class MainWindow(QMainWindow):
     def _connect_arduino(self, port: str, baud: int) -> None:
         def do_connect() -> None:
             self.arduino.connect(port, baud)
-            if not self.arduino.push_servo_config(self.cfg.servo):
-                self.log_console.arduino_info("Warning: servo config push failed")
+            if not self.arduino.push_stepper_config(self.cfg.stepper):
+                self.log_console.arduino_info("Warning: stepper config push failed")
         run_in_background(
             do_connect,
             on_error=self._on_arduino_connect_error,
@@ -183,6 +184,15 @@ class MainWindow(QMainWindow):
         run_in_background(
             self.grbl.send_line, "$H",
             on_error=lambda m: self.log_console.grbl_info(f"Home error: {m}"),
+        )
+
+    def _on_unlock(self) -> None:
+        if not self.grbl.connected:
+            self.log_console.grbl_info("Cannot unlock: GRBL not connected")
+            return
+        run_in_background(
+            self.grbl.send_line, "$X",
+            on_error=lambda m: self.log_console.grbl_info(f"Unlock error: {m}"),
         )
 
     def _on_test_punch(self) -> None:
@@ -240,7 +250,7 @@ class MainWindow(QMainWindow):
         QMessageBox.warning(
             self,
             "Emergency Stop",
-            "Emergency stop triggered. GRBL has been soft-reset, the servo retracted, "
+            "Emergency stop triggered. GRBL has been soft-reset, the needle retracted, "
             "and the job aborted. Reconnect or re-home before resuming.",
         )
 

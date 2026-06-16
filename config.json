@@ -10,9 +10,9 @@
     "punch_timeout_s": 3.0,
     "handshake_timeout_s": 5.0
   },
-  "servo": {
-    "punch_angle_deg": 90,
-    "retract_angle_deg": 0,
+  "stepper": {
+    "punch_steps": 512,
+    "step_interval_ms": 2,
     "punch_dwell_ms": 80
   },
   "gcode": {

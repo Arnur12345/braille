@@ -17,4 +17,4 @@ def test_load_overrides_subset_of_fields(tmp_path: Path):
     assert cfg.grbl.baud == 57600
     # untouched defaults preserved
     assert cfg.arduino.baud == 9600
-    assert cfg.servo.punch_angle_deg == 90
+    assert cfg.stepper.punch_steps == 512

@@ -22,6 +22,7 @@ class JogPanel(QGroupBox):
     jog_requested = pyqtSignal(float, float, float)
     set_zero_requested = pyqtSignal()
     home_requested = pyqtSignal()
+    unlock_requested = pyqtSignal()
     test_punch_requested = pyqtSignal()
     stop_punch_requested = pyqtSignal()
 
@@ -78,6 +79,11 @@ class JogPanel(QGroupBox):
         self.home_btn = QPushButton("Home ($H)")
         self.home_btn.clicked.connect(self.home_requested)
         actions.addWidget(self.home_btn)
+
+        self.unlock_btn = QPushButton("Unlock ($X)")
+        self.unlock_btn.setToolTip("Clear GRBL alarm state (e.g. after error:9)")
+        self.unlock_btn.clicked.connect(self.unlock_requested)
+        actions.addWidget(self.unlock_btn)
 
         self.punch_btn = QPushButton("Test Punch")
         self.punch_btn.setStyleSheet("background-color: #ef6c00; color: white; font-weight: bold;")

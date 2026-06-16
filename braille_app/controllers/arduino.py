@@ -8,7 +8,7 @@ from typing import Optional
 import serial
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..config import ServoConfig
+from ..config import StepperConfig
 
 
 @dataclass
@@ -21,7 +21,7 @@ class _Pending:
 
 
 class ArduinoController(QObject):
-    """Line-based controller for the servo Arduino.
+    """Line-based controller for the stepper-driven punch Arduino.
 
     Protocol (see arduino/braille_punch/braille_punch.ino for the firmware side):
         PUNCH                 -> DONE          (punch + retract)
@@ -29,8 +29,8 @@ class ArduinoController(QObject):
         RETRACT               -> DONE
         PING                  -> PONG
         STATUS                -> STATUS IDLE|BUSY
-        SET_PUNCH <deg>       -> OK
-        SET_RETRACT <deg>     -> OK
+        SET_STEPS <n>         -> OK            (punch depth, in steps)
+        SET_SPEED <ms>        -> OK            (ms between steps)
         SET_DWELL <ms>        -> OK
 
     A STOP issued mid-punch causes the host's pending PUNCH future to resolve
@@ -79,7 +79,7 @@ class ArduinoController(QObject):
         self.connection_changed.emit(True)
 
     def disconnect(self) -> None:
-        # Best-effort: retract the servo so it isn't left extended.
+        # Best-effort: retract the needle so it isn't left extended.
         if self.connected:
             try:
                 self._raw_write(b"STOP\n")
@@ -131,24 +131,24 @@ class ArduinoController(QObject):
         except serial.SerialException:
             pass
 
-    def set_punch_angle(self, deg: int) -> bool:
-        ok, _ = self._send(f"SET_PUNCH {int(deg)}", "OK", self._handshake_timeout)
+    def set_steps(self, steps: int) -> bool:
+        ok, _ = self._send(f"SET_STEPS {int(steps)}", "OK", self._handshake_timeout)
         return ok
 
-    def set_retract_angle(self, deg: int) -> bool:
-        ok, _ = self._send(f"SET_RETRACT {int(deg)}", "OK", self._handshake_timeout)
+    def set_speed_ms(self, ms: int) -> bool:
+        ok, _ = self._send(f"SET_SPEED {int(ms)}", "OK", self._handshake_timeout)
         return ok
 
     def set_dwell_ms(self, ms: int) -> bool:
         ok, _ = self._send(f"SET_DWELL {int(ms)}", "OK", self._handshake_timeout)
         return ok
 
-    def push_servo_config(self, servo: ServoConfig) -> bool:
-        """Send angles + dwell to the Arduino. Returns True only if all 3 ack OK."""
+    def push_stepper_config(self, stepper: StepperConfig) -> bool:
+        """Send steps + speed + dwell to the Arduino. True only if all 3 ack OK."""
         return (
-            self.set_punch_angle(servo.punch_angle_deg)
-            and self.set_retract_angle(servo.retract_angle_deg)
-            and self.set_dwell_ms(servo.punch_dwell_ms)
+            self.set_steps(stepper.punch_steps)
+            and self.set_speed_ms(stepper.step_interval_ms)
+            and self.set_dwell_ms(stepper.punch_dwell_ms)
         )
 
     # ---- internals --------------------------------------------------------
